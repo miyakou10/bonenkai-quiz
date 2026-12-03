@@ -1,16 +1,9 @@
-import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
-import {
-  getDatabase,
-  ref,
-  onValue,
-} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
-/* =========================================================
-   Firebase
-========================================================= */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
+import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDfLVi-Pn-txPql-4jq5SeyCSNZoB5i5d4",
+  apiKey: "AIzaSyDfLVi-Pn-txPql4-jq5SeyCSNZoB5i5d4",
   authDomain: "bonenkai-quiz.firebaseapp.com",
   databaseURL: "https://bonenkai-quiz-default-rtdb.firebaseio.com",
   projectId: "bonenkai-quiz",
@@ -20,847 +13,325 @@ const firebaseConfig = {
   measurementId: "G-JG20V7J6CB",
 };
 
-const firebaseApp = initializeApp(firebaseConfig);
-const database = getDatabase(firebaseApp);
+const app = initializeApp(firebaseConfig);
+const db = getDatabase(app);
+const roomRef = ref(db, "rooms/bonenkai");
 
-const ROOM_NAME = "bonenkai";
-
-const roomReference = ref(
-  database,
-  `rooms/${ROOM_NAME}`,
-);
-
-/* =========================================================
-   定数
-========================================================= */
-
-const CHOICE_LETTERS = ["A", "B", "C", "D"];
-
-const SCREEN_IDS = {
-  lobby: "displayLobby",
-  question: "displayQuestion",
-  result: "displayResult",
-  final: "displayFinal",
+const LETTERS = ["A", "B", "C", "D", "E"];
+const MEDALS = {
+  1: "🥇",
+  2: "🥈",
+  3: "🥉",
+  4: "🏅",
+  5: "🏅",
 };
 
-/* =========================================================
-   画面上のHTML要素
-========================================================= */
+const ids = [
+  "displayLobby",
+  "displayQuestion",
+  "displayAnswers",
+  "displayResult",
+  "displayFinal",
+];
 
-const elements = {
-  // 各画面
-  lobby: document.getElementById("displayLobby"),
-  question: document.getElementById("displayQuestion"),
-  result: document.getElementById("displayResult"),
-  final: document.getElementById("displayFinal"),
-
-  // 問題画面
-  questionNumber: document.getElementById(
-    "displayQuestionNo",
-  ),
-  questionText: document.getElementById(
-    "displayQuestionText",
-  ),
-  choices: document.getElementById(
-    "displayChoices",
-  ),
-  answerCount: document.getElementById(
-    "displayAnswerCount",
-  ),
-  questionStatus: document.getElementById(
-    "displayQuestionStatus",
-  ),
-
-  // 結果画面
-  resultQuestion: document.getElementById(
-    "displayResultQuestion",
-  ),
-  correctAnswer: document.getElementById(
-    "displayCorrectAnswer",
-  ),
-  resultStats: document.getElementById(
-    "displayResultStats",
-  ),
-
-  // 最終結果画面
-  winner: document.getElementById(
-    "displayWinner",
-  ),
-  ranking: document.getElementById(
-    "displayRanking",
-  ),
-};
-
-/* =========================================================
-   現在のゲームデータ
-========================================================= */
+const el = Object.fromEntries([
+  "displayLobby", "displayQuestion", "displayAnswers", "displayResult", "displayFinal",
+  "displayQuestionNo", "displayAnswerCount", "displayQuestionText", "displayChoices", "displayQuestionStatus",
+  "displayAnswersQuestion", "displayAnswerGroups", "displayResultQuestion", "displayCorrectAnswer", "displayResultStats",
+  "displayWinner", "displayRanking",
+].map(id => [id, document.getElementById(id)]));
 
 let roomData = null;
 
-/* =========================================================
-   共通処理
-========================================================= */
+const escapeHtml = value =>
+  String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#039;",
+  })[c]);
 
-/**
- * HTMLに表示する文字列を安全な形に変換する
- */
-function escapeHtml(value) {
-  return String(value ?? "").replace(
-    /[&<>"']/g,
-    (character) => {
-      const escapedCharacters = {
-        "&": "&amp;",
-        "<": "&lt;",
-        ">": "&gt;",
-        '"': "&quot;",
-        "'": "&#039;",
-      };
+const participants = () =>
+  Object.entries(roomData?.participants || {}).map(([id, p]) => ({ id, ...p }));
 
-      return escapedCharacters[character];
-    },
-  );
+const question = index => roomData?.questions?.[index];
+
+function showScreen(id) {
+  ids.forEach(key => el[key].classList.add("hidden"));
+  el[id].classList.remove("hidden");
 }
 
-/**
- * Firebaseに保存されている参加者を配列として取得する
- */
-function getParticipants() {
-  const participantData =
-    roomData?.participants || {};
-
-  return Object.entries(participantData).map(
-    ([participantId, participant]) => ({
-      id: participantId,
-      ...participant,
-    }),
-  );
+function currentQuestion() {
+  return question(roomData?.currentQuestion);
 }
 
-/**
- * 指定した画面だけを表示する
- */
-function showScreen(screenIdToShow) {
-  Object.values(SCREEN_IDS).forEach(
-    (screenId) => {
-      document
-        .getElementById(screenId)
-        .classList.add("hidden");
-    },
-  );
-
-  document
-    .getElementById(screenIdToShow)
-    .classList.remove("hidden");
+function answerSnapshot() {
+  return roomData?.previousAnswers?.answers || {};
 }
 
-/* =========================================================
-   待機画面
-========================================================= */
+function renderQuestion() {
+  const q = currentQuestion();
 
-function renderLobbyScreen() {
-  showScreen(SCREEN_IDS.lobby);
+  if (!q) return showScreen("displayLobby");
+
+  showScreen("displayQuestion");
+
+  el.displayQuestionNo.textContent =
+    `QUESTION ${roomData.currentQuestion + 1} / ${roomData.questions.length}`;
+
+  el.displayQuestionText.textContent = q.question;
+
+  el.displayChoices.innerHTML = q.choices.map((choice, i) => `
+    <div class="display-choice">
+      <span>${LETTERS[i] || i + 1}</span>
+      <strong>${escapeHtml(choice)}</strong>
+    </div>
+  `).join("");
+
+  const count = participants().filter(
+    p => p.answers?.[roomData.currentQuestion]
+  ).length;
+
+  el.displayAnswerCount.textContent =
+    `${count} / ${participants().length}人 回答済み`;
+
+  el.displayQuestionStatus.textContent =
+    roomData.status === "question"
+      ? "回答受付中"
+      : "回答受付終了・発表をお待ちください";
 }
 
-/* =========================================================
-   問題画面
-========================================================= */
+function renderAnswerGroups() {
+  const index =
+    roomData.previousAnswers?.questionIndex ?? roomData.currentQuestion;
 
-/**
- * 現在の問題を取得する
- */
-function getCurrentQuestion() {
-  const questionIndex =
-    roomData.currentQuestion;
+  const q = question(index);
+  if (!q) return;
 
-  return roomData.questions?.[questionIndex];
-}
+  showScreen("displayAnswers");
 
-/**
- * 選択肢のHTMLを作る
- */
-function createChoicesHtml(choices) {
-  return choices
-    .map((choice, index) => {
-      const choiceLetter =
-        CHOICE_LETTERS[index];
+  el.displayAnswersQuestion.textContent =
+    `第${index + 1}問：${q.question}`;
 
-      return `
-        <div class="display-choice">
-          <span>${choiceLetter}</span>
-          <strong>
-            ${escapeHtml(choice)}
-          </strong>
+  const answers = answerSnapshot();
+  const answeredIds = new Set(Object.keys(answers));
+
+  const groups = q.choices.map((choice, choiceIndex) => {
+    const names = Object.values(answers)
+      .filter(a => Number(a.choice) === choiceIndex)
+      .map(a => escapeHtml(a.name));
+
+    return `
+      <section class="display-answer-group">
+        <h2>
+          <span>${LETTERS[choiceIndex] || choiceIndex + 1}</span>
+          ${escapeHtml(choice)}
+          <small>${names.length}人</small>
+        </h2>
+        <div class="display-answer-names">
+          ${
+            names.length
+              ? names.map(name => `<span>${name}</span>`).join("")
+              : "<span class='display-no-answer'>回答者なし</span>"
+          }
         </div>
-      `;
-    })
-    .join("");
-}
-
-/**
- * 現在の問題画面を表示する
- */
-function renderQuestionScreen() {
-  const questionIndex =
-    roomData.currentQuestion;
-
-  const question =
-    getCurrentQuestion();
-
-  if (!question) {
-    renderLobbyScreen();
-    return;
-  }
-
-  showScreen(SCREEN_IDS.question);
-
-  /* -----------------------------------------
-     問題番号
-  ----------------------------------------- */
-
-  elements.questionNumber.textContent =
-    `QUESTION ${questionIndex + 1} / ${roomData.questions.length}`;
-
-  /* -----------------------------------------
-     問題文
-  ----------------------------------------- */
-
-  elements.questionText.textContent =
-    question.question;
-
-  /* -----------------------------------------
-     選択肢
-  ----------------------------------------- */
-
-  elements.choices.innerHTML =
-    createChoicesHtml(question.choices);
-
-  /* -----------------------------------------
-     回答者数
-  ----------------------------------------- */
-
-  const participants =
-    getParticipants();
-
-  const answeredCount =
-    participants.filter(
-      (participant) =>
-        participant.answers?.[
-          questionIndex
-        ],
-    ).length;
-
-  elements.answerCount.textContent =
-    `${answeredCount} / ${participants.length}人 回答済み`;
-
-  /* -----------------------------------------
-     回答受付状況
-  ----------------------------------------- */
-
-  if (roomData.status === "question") {
-    elements.questionStatus.textContent =
-      "回答受付中";
-  } else {
-    elements.questionStatus.textContent =
-      "回答受付終了";
-  }
-}
-
-/* =========================================================
-   結果発表待ち画面
-========================================================= */
-
-/**
- * 回答受付終了後、
- * 結果発表まで表示する内容
- *
- * 正解・最速・最遅などはまだ表示しない。
- */
-function renderResultWaitingScreen() {
-  const questionIndex =
-    roomData.currentQuestion;
-
-  const question =
-    getCurrentQuestion();
-
-  if (!question) {
-    renderLobbyScreen();
-    return;
-  }
-
-  showScreen(SCREEN_IDS.question);
-
-  /* -----------------------------------------
-     問題番号
-  ----------------------------------------- */
-
-  elements.questionNumber.textContent =
-    `QUESTION ${questionIndex + 1} / ${roomData.questions.length}`;
-
-  /* -----------------------------------------
-     問題文
-  ----------------------------------------- */
-
-  elements.questionText.textContent =
-    question.question;
-
-  /* -----------------------------------------
-     選択肢
-  ----------------------------------------- */
-
-  elements.choices.innerHTML =
-    createChoicesHtml(question.choices);
-
-  /* -----------------------------------------
-     回答者数
-  ----------------------------------------- */
-
-  const participants =
-    getParticipants();
-
-  const answeredCount =
-    participants.filter(
-      (participant) =>
-        participant.answers?.[
-          questionIndex
-        ],
-    ).length;
-
-  elements.answerCount.textContent =
-    `${answeredCount} / ${participants.length}人 回答済み`;
-
-  /* -----------------------------------------
-     状態表示
-  ----------------------------------------- */
-
-  elements.questionStatus.textContent =
-    "回答受付終了・結果発表待ち";
-}
-
-/* =========================================================
-   1問の結果
-========================================================= */
-
-/**
- * 直前の問題の結果データを取得する
- */
-function getPreviousQuestionResult() {
-  const previousAnswers =
-    roomData?.previousAnswers;
-
-  if (
-    !previousAnswers ||
-    previousAnswers.questionIndex == null
-  ) {
-    return null;
-  }
-
-  const questionIndex =
-    previousAnswers.questionIndex;
-
-  const question =
-    roomData.questions?.[questionIndex];
-
-  if (!question) {
-    return null;
-  }
-
-  const answers =
-    Object.values(
-      previousAnswers.answers || {},
-    );
-
-  const totalParticipants =
-    getParticipants().length;
-
-  /* -----------------------------------------
-     誰も回答していない場合
-  ----------------------------------------- */
-
-  if (answers.length === 0) {
-    return {
-      questionIndex,
-      correctAnswer:
-        question.choices[question.answer],
-      correctCount: 0,
-      totalCount: totalParticipants,
-      topThreeCorrectParticipants: [],
-    };
-  }
-
-  /* -----------------------------------------
-     正解者だけを回答時間の速い順に並べる
-  ----------------------------------------- */
-
-  const correctAnswers = answers
-    .filter(
-      (answer) =>
-        answer.correct === true ||
-        answer.choice === question.answer,
-    )
-    .filter(
-      (answer) =>
-        Number.isFinite(Number(answer.elapsedMs)),
-    )
-    .sort(
-      (answerA, answerB) =>
-        Number(answerA.elapsedMs) -
-        Number(answerB.elapsedMs),
-    );
-
-  /* -----------------------------------------
-     トップ3：正解者を回答時間順に表示
-     3位のタイムが同じ場合は同率者も含める
-  ----------------------------------------- */
-
-  const topThreeCorrectParticipants =
-    correctAnswers.filter((answer, index, sortedAnswers) => {
-      if (index < 3) return true;
-      return Number(answer.elapsedMs) ===
-        Number(sortedAnswers[2]?.elapsedMs);
-    });
-
-  const correctCount = correctAnswers.length;
-
-  return {
-    questionIndex,
-    correctAnswer:
-      question.choices[question.answer],
-    correctCount,
-    totalCount: totalParticipants,
-    topThreeCorrectParticipants,
-  };
-}
-
-/**
- * 正解者トップ3（回答時間順）のHTMLを作る
- */
-function createTopThreeHtml(participants) {
-  if (!participants.length) {
-    return `
-      <div class="display-top-three">
-        <h2>🏆 正解者トップ3</h2>
-        <p class="display-top-three-empty">正解者はいません</p>
-      </div>
-    `;
-  }
-
-  const rows = participants.map((participant, index) => {
-    const timeSeconds =
-      (Number(participant.elapsedMs) / 1000).toFixed(2);
-    const rank = index > 0 &&
-      Number(participant.elapsedMs) === Number(participants[index - 1].elapsedMs)
-      ? "同率"
-      : `${index + 1}位`;
-
-    return `
-      <div class="display-top-three-row">
-        <span class="display-top-three-rank">${rank}</span>
-        <strong>${escapeHtml(participant.name + " さん" || "参加者")}</strong>
-        <span class="display-top-three-time">${timeSeconds}秒</span>
-      </div>
+      </section>
     `;
   }).join("");
 
-  return `
-    <div class="display-top-three">
-      <h2>🏆 正解者トップ3</h2>
-      ${rows}
-    </div>
-  `;
-}
-
-/**
- * 1問の結果画面を表示する
- */
-function renderResultScreen() {
-  const result =
-    getPreviousQuestionResult();
-
-  if (!result) {
-    renderLobbyScreen();
-    return;
-  }
-
-  showScreen(SCREEN_IDS.result);
-
-  /* -----------------------------------------
-     問題番号
-  ----------------------------------------- */
-
-  elements.resultQuestion.textContent =
-    `第${result.questionIndex + 1}問`;
-
-  /* -----------------------------------------
-     正解
-  ----------------------------------------- */
-
-  elements.correctAnswer.textContent =
-    result.correctAnswer;
-
-  /* -----------------------------------------
-     正解者トップ3
-  ----------------------------------------- */
-
-  const topThreeHtml =
-    createTopThreeHtml(
-      result.topThreeCorrectParticipants || [],
-    );
-
-  /* -----------------------------------------
-     結果全体
-  ----------------------------------------- */
-
-  elements.resultStats.innerHTML = `
-    <div class="display-correct-count">
-      正解者
-      ${result.correctCount}
-      /
-      ${result.totalCount}人
-    </div>
-
-    ${topThreeHtml}
-
-    <div class="display-result-note">
-      ※ トップ3は正解者を回答時間の速い順に表示。3位が同タイムの場合、同率者も表示。
-    </div>
-  `;
-}
-
-/* =========================================================
-   最終結果
-========================================================= */
-
-/**
- * 全参加者の最終成績を計算する
- *
- * 順位の決め方：
- *
- * 1. 正答率が高い人が上
- * 2. 正答率が同じなら、
- *    総回答時間が短い人が上
- * 3. それでも同じなら、
- *    正解数が多い人が上
- */
-function calculateFinalRanking() {
-  const questions =
-    roomData.questions || [];
-
-  const participants =
-    getParticipants();
-
-  const ranking =
-    participants.map(
-      (participant) => {
-        let correctCount = 0;
-        let totalAnswerTime = 0;
-
-        questions.forEach(
-          (
-            question,
-            questionIndex,
-          ) => {
-            const answer =
-              participant.answers?.[
-                questionIndex
-              ];
-
-            if (!answer) {
-              return;
-            }
-
-            totalAnswerTime +=
-              Number(
-                answer.elapsedMs || 0,
-              );
-
-            if (
-              answer.choice ===
-              question.answer
-            ) {
-              correctCount++;
-            }
-          },
-        );
-
-        const accuracy =
-          questions.length > 0
-            ? correctCount /
-              questions.length
-            : 0;
-
-        return {
-          ...participant,
-          correctCount,
-          totalAnswerTime,
-          accuracy,
-        };
-      },
-    );
-
-  ranking.sort(
-    (participantA, participantB) => {
-      /* -----------------------------------
-         ① 正答率が高い順
-      ----------------------------------- */
-
-      if (
-        participantA.accuracy !==
-        participantB.accuracy
-      ) {
-        return (
-          participantB.accuracy -
-          participantA.accuracy
-        );
-      }
-
-      /* -----------------------------------
-         ② 総回答時間が短い順
-      ----------------------------------- */
-
-      if (
-        participantA.totalAnswerTime !==
-        participantB.totalAnswerTime
-      ) {
-        return (
-          participantA.totalAnswerTime -
-          participantB.totalAnswerTime
-        );
-      }
-
-      /* -----------------------------------
-         ③ 正答率・総回答時間が同じ場合は同順位
-      ----------------------------------- */
-
-      return 0;
-    },
+  const unanswered = participants().filter(
+    p => !answeredIds.has(p.id)
   );
 
-  return ranking;
-}
-
-/**
- * 最終結果トップ3のHTMLを作る
- * 正答率が高い順、同率なら総回答時間が短い順。
- * 3位と同じ成績の参加者がいれば、全員表示する。
- */
-function createFinalTopThreeHtml(ranking, totalQuestions) {
-  if (!ranking.length) {
-    return "<p>参加者はいません。</p>";
-  }
-
-  const topThree = ranking.filter((participant, index) => {
-    if (index < 3) return true;
-    const third = ranking[2];
-    return third &&
-      participant.accuracy === third.accuracy &&
-      participant.totalAnswerTime === third.totalAnswerTime;
-  });
-
-  const rows = topThree.map((participant, index) => {
-    const previous = ranking[index - 1];
-    const sameAsPrevious = previous &&
-      participant.accuracy === previous.accuracy &&
-      participant.totalAnswerTime === previous.totalAnswerTime;
-    const rank = sameAsPrevious ? `${index}位（同率）` : `${index + 1}位`;
-    const accuracyPercent = (participant.accuracy * 100).toFixed(0);
-    const totalAnswerSeconds = (participant.totalAnswerTime / 1000).toFixed(2);
-
-    return `
-      <div class="display-final-top-three-row">
-        <span class="display-final-top-three-rank">${rank}</span>
-        <strong>${escapeHtml(participant.name)} さん</strong>
-        <span class="display-final-top-three-stats">
-          正答率 ${accuracyPercent}%（${participant.correctCount}/${totalQuestions}問）
-          <span>合計 ${totalAnswerSeconds}秒</span>
-        </span>
+  const unansweredHtml = `
+    <section class="display-answer-group display-unanswered">
+      <h2>未回答 <small>${unanswered.length}人</small></h2>
+      <div class="display-answer-names">
+        ${
+          unanswered.length
+            ? unanswered.map(p => `<span>${escapeHtml(p.name)}</span>`).join("")
+            : "<span class='display-no-answer'>未回答者なし</span>"
+        }
       </div>
-    `;
-  }).join("");
-
-  return `
-    <section class="display-final-top-three">
-      <h2>🏆 総合トップ3</h2>
-      ${rows}
     </section>
   `;
+
+  el.displayAnswerGroups.innerHTML = groups + unansweredHtml;
 }
 
-/**
- * 参加者1人分のランキング行を作る
- */
-function createRankingRowHtml(
-  participant,
-  rankingPosition,
-  totalQuestions,
-) {
-  const accuracyPercent =
-    (
-      participant.accuracy * 100
-    ).toFixed(0);
+function renderCorrectResult() {
+  const index =
+    roomData.previousAnswers?.questionIndex ?? roomData.currentQuestion;
 
-  const totalAnswerSeconds =
-    (
-      participant.totalAnswerTime /
-      1000
-    ).toFixed(2);
+  const q = question(index);
+  if (!q) return;
 
-  return `
-    <div class="display-rank-row">
+  showScreen("displayResult");
 
-      <b>
-        ${rankingPosition}位
-      </b>
+  el.displayResultQuestion.textContent = `第${index + 1}問`;
 
-      <strong>
-        ${escapeHtml(participant.name)}
-      </strong>
+  el.displayCorrectAnswer.innerHTML = `
+    <span class="display-answer-check">○</span>
+    ${escapeHtml(q.choices[q.answer])}
+  `;
 
-      <span>
-        ${accuracyPercent}%
-      </span>
+  // 正解者全員を回答時間の早い順に並べる。
+  const answers = Object.values(answerSnapshot());
 
-      <span>
-        ${participant.correctCount}/${totalQuestions}問
-      </span>
+  const correct = answers
+    .filter(a => Number(a.choice) === q.answer)
+    .sort((a, b) => Number(a.elapsedMs) - Number(b.elapsedMs));
 
-      <span>
-        ${totalAnswerSeconds}秒
-      </span>
+  let previousElapsedMs = null;
+  let currentRank = 0;
 
+  const rows = correct.length
+    ? correct.map((a, i) => {
+        const elapsedMs = Number(a.elapsedMs);
+
+        // 同じ回答時間なら同順位。
+        if (i === 0 || elapsedMs !== previousElapsedMs) {
+          currentRank = i + 1;
+        }
+
+        previousElapsedMs = elapsedMs;
+
+        const medal = MEDALS[currentRank] || "";
+        const rankLabel = `${currentRank}位`;
+
+        return `
+          <div class="display-speed-row ${
+            currentRank <= 3 ? "display-speed-top" : ""
+          }">
+            <b>${medal} ${rankLabel}</b>
+            <strong>${escapeHtml(a.name)} さん</strong>
+            <span>${(elapsedMs / 1000).toFixed(2)}秒</span>
+          </div>
+        `;
+      }).join("")
+    : `<p class="display-top-three-empty">正解者はいません</p>`;
+
+  el.displayResultStats.innerHTML = `
+    <div class="display-correct-count">
+      正解者 ${correct.length} / ${participants().length}人
     </div>
+    <h2 class="display-speed-title">
+      正解者全員の回答速度ランキング
+    </h2>
+    <div class="display-speed-ranking">${rows}</div>
   `;
 }
 
-/**
- * 最終結果画面を表示する
- */
-function renderFinalScreen() {
-  const ranking =
-    calculateFinalRanking();
+function calculateRanking() {
+  const questions = roomData.questions || [];
 
-  showScreen(SCREEN_IDS.final);
+  return participants().map(p => {
+    let correctCount = 0;
+    let totalAnswerTime = 0;
 
-  /* -----------------------------------------
-     参加者がいない場合
-  ----------------------------------------- */
+    questions.forEach((q, i) => {
+      const a = p.answers?.[i];
+      if (!a) return;
 
-  if (ranking.length === 0) {
-    elements.winner.innerHTML =
-      "<p>参加者はいません。</p>";
+      totalAnswerTime += Number(a.elapsedMs || 0);
 
-    elements.ranking.innerHTML = "";
+      if (Number(a.choice) === q.answer) {
+        correctCount++;
+      }
+    });
 
-    return;
-  }
-
-  const totalQuestions =
-    roomData.questions.length;
-
-  /* -----------------------------------------
-     総合トップ3
-  ----------------------------------------- */
-
-  elements.winner.innerHTML =
-    createFinalTopThreeHtml(
-      ranking,
-      totalQuestions,
-    );
-
-  /* -----------------------------------------
-     全員のランキング
-  ----------------------------------------- */
-
-  elements.ranking.innerHTML =
-    ranking
-      .map(
-        (participant, index) => {
-          const previous = ranking[index - 1];
-          const sameAsPrevious = previous &&
-            participant.accuracy === previous.accuracy &&
-            participant.totalAnswerTime === previous.totalAnswerTime;
-          const rankingPosition = sameAsPrevious
-            ? index
-            : index + 1;
-
-          return createRankingRowHtml(
-            participant,
-            rankingPosition,
-            totalQuestions,
-          );
-        },
-      )
-      .join("");
+    return {
+      ...p,
+      correctCount,
+      totalAnswerTime,
+      accuracy: questions.length
+        ? correctCount / questions.length
+        : 0,
+    };
+  }).sort((a, b) =>
+    b.accuracy - a.accuracy ||
+    a.totalAnswerTime - b.totalAnswerTime
+  );
 }
 
-/* =========================================================
-   画面切り替え
-========================================================= */
+function renderFinal() {
+  showScreen("displayFinal");
 
-function renderScreen() {
-  if (!roomData) {
+  const ranking = calculateRanking();
+
+  // 別枠のトップ5は表示しない。
+  el.displayWinner.innerHTML = "";
+
+  if (!ranking.length) {
+    el.displayRanking.innerHTML = "<p>参加者はいません。</p>";
     return;
   }
+
+  const total = roomData.questions.length;
+
+  let currentRank = 0;
+
+  el.displayRanking.innerHTML = ranking.map((p, i) => {
+    const previous = ranking[i - 1];
+
+    const sameAsPrevious = previous &&
+      p.accuracy === previous.accuracy &&
+      p.totalAnswerTime === previous.totalAnswerTime;
+
+    // 同率の場合は直前と同じ順位を維持する。
+    if (!sameAsPrevious) {
+      currentRank = i + 1;
+    }
+
+    const medal = MEDALS[currentRank] || "";
+    const rankLabel = medal
+      ? `${medal} ${currentRank}位`
+      : `${currentRank}位`;
+
+    return `
+      <div class="display-rank-row">
+        <b>${rankLabel}</b>
+        <strong>${escapeHtml(p.name)}</strong>
+        <span>${(p.accuracy * 100).toFixed(0)}%</span>
+        <span>${p.correctCount}/${total}問</span>
+        <span>${(p.totalAnswerTime / 1000).toFixed(2)}秒</span>
+      </div>
+    `;
+  }).join("");
+}
+
+function render() {
+  if (!roomData) return;
 
   switch (roomData.status) {
-    /* ---------------------------------------
-       待機中
-    --------------------------------------- */
-
     case "lobby":
-      renderLobbyScreen();
+      showScreen("displayLobby");
       break;
-
-    /* ---------------------------------------
-       回答受付中
-    --------------------------------------- */
 
     case "question":
-      renderQuestionScreen();
-      break;
-
-    /* ---------------------------------------
-       回答終了・結果発表待ち
-    --------------------------------------- */
-
     case "result_ready":
-      renderResultWaitingScreen();
+      renderQuestion();
       break;
 
-    /* ---------------------------------------
-       結果発表中
-    --------------------------------------- */
+    case "answers_revealed":
+      renderAnswerGroups();
+      break;
 
     case "result":
-      renderResultScreen();
+      renderCorrectResult();
       break;
-
-    /* ---------------------------------------
-       最終結果
-    --------------------------------------- */
 
     case "final":
-      renderFinalScreen();
+      renderFinal();
       break;
-
-    /* ---------------------------------------
-       不明な状態
-    --------------------------------------- */
 
     default:
-      renderLobbyScreen();
-      break;
+      showScreen("displayLobby");
   }
 }
 
-/* =========================================================
-   Firebaseからデータを受け取る
-========================================================= */
-
-onValue(
-  roomReference,
-  (snapshot) => {
-    roomData = snapshot.val();
-
-    renderScreen();
-  },
-);
+onValue(roomRef, snapshot => {
+  roomData = snapshot.val();
+  render();
+});
