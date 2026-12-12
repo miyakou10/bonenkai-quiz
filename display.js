@@ -1,6 +1,9 @@
-
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-app.js";
-import { getDatabase, ref, onValue } from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
+import {
+  getDatabase,
+  ref,
+  onValue,
+} from "https://www.gstatic.com/firebasejs/13.0.0/firebase-database.js";
 
 const firebaseConfig = {
   apiKey: "AIzaSyDfLVi-Pn-txPql4-jq5SeyCSNZoB5i5d4",
@@ -18,6 +21,7 @@ const db = getDatabase(app);
 const roomRef = ref(db, "rooms/bonenkai");
 
 const LETTERS = ["A", "B", "C", "D", "E"];
+
 const MEDALS = {
   1: "🥇",
   2: "🥈",
@@ -34,36 +38,69 @@ const ids = [
   "displayFinal",
 ];
 
-const el = Object.fromEntries([
-  "displayLobby", "displayQuestion", "displayAnswers", "displayResult", "displayFinal",
-  "displayQuestionNo", "displayAnswerCount", "displayQuestionText", "displayChoices", "displayQuestionStatus",
-  "displayAnswersQuestion", "displayAnswerGroups", "displayResultQuestion", "displayCorrectAnswer", "displayResultStats",
-  "displayWinner", "displayRanking",
-].map(id => [id, document.getElementById(id)]));
+const el = Object.fromEntries(
+  [
+    "displayLobby",
+    "displayQuestion",
+    "displayAnswers",
+    "displayResult",
+    "displayFinal",
+    "displayQuestionNo",
+    "displayAnswerCount",
+    "displayQuestionText",
+    "displayChoices",
+    "displayQuestionStatus",
+    "displayAnswersQuestion",
+    "displayAnswerGroups",
+    "displayResultQuestion",
+    "displayCorrectAnswer",
+    "displayResultStats",
+    "displayWinner",
+    "displayRanking",
+  ].map((id) => [id, document.getElementById(id)]),
+);
 
 let roomData = null;
 
-const escapeHtml = value =>
-  String(value ?? "").replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#039;",
-  })[c]);
+const escapeHtml = (value) =>
+  String(value ?? "").replace(
+    /[&<>"']/g,
+    (c) =>
+      ({
+        "&": "&amp;",
+        "<": "&lt;",
+        ">": "&gt;",
+        '"': "&quot;",
+        "'": "&#039;",
+      })[c],
+  );
 
 const participants = () =>
-  Object.entries(roomData?.participants || {}).map(([id, p]) => ({ id, ...p }));
+  Object.entries(roomData?.participants || {}).map(([id, p]) => ({
+    id,
+    ...p,
+  }));
 
-const question = index => roomData?.questions?.[index];
+function getQuestions(phase = roomData?.phase) {
+  return phase === "sample"
+    ? roomData?.sampleQuestions || []
+    : roomData?.questions || [];
+}
+
+function getAnswers(p, phase = roomData?.phase) {
+  return phase === "sample" ? p.sampleAnswers || {} : p.answers || {};
+}
 
 function showScreen(id) {
-  ids.forEach(key => el[key].classList.add("hidden"));
+  ids.forEach((key) => el[key].classList.add("hidden"));
   el[id].classList.remove("hidden");
 }
 
 function currentQuestion() {
-  return question(roomData?.currentQuestion);
+  return (
+    getQuestions()[roomData?.phase]?.[roomData?.currentQuestion] ||
+    getQuestions()[roomData?.currentQuestion]
+  );
 }
 
 function answerSnapshot() {
@@ -73,28 +110,35 @@ function answerSnapshot() {
 function renderQuestion() {
   const q = currentQuestion();
 
-  if (!q) return showScreen("displayLobby");
+  if (!q) {
+    showScreen("displayLobby");
+    return;
+  }
 
   showScreen("displayQuestion");
 
-  el.displayQuestionNo.textContent =
-    `QUESTION ${roomData.currentQuestion + 1} / ${roomData.questions.length}`;
+  const questions = getQuestions();
+
+  el.displayQuestionNo.textContent = `${roomData.phase === "sample" ? "SAMPLE " : "QUESTION "}${roomData.currentQuestion + 1} / ${questions.length}`;
 
   el.displayQuestionText.textContent = q.question;
 
-  el.displayChoices.innerHTML = q.choices.map((choice, i) => `
+  el.displayChoices.innerHTML = q.choices
+    .map(
+      (choice, i) => `
     <div class="display-choice">
       <span>${LETTERS[i] || i + 1}</span>
       <strong>${escapeHtml(choice)}</strong>
     </div>
-  `).join("");
+  `,
+    )
+    .join("");
 
   const count = participants().filter(
-    p => p.answers?.[roomData.currentQuestion]
+    (p) => getAnswers(p)[roomData.currentQuestion] != null,
   ).length;
 
-  el.displayAnswerCount.textContent =
-    `${count} / ${participants().length}人 回答済み`;
+  el.displayAnswerCount.textContent = `${count} / ${participants().length}人 回答済み`;
 
   el.displayQuestionStatus.textContent =
     roomData.status === "question"
@@ -106,23 +150,24 @@ function renderAnswerGroups() {
   const index =
     roomData.previousAnswers?.questionIndex ?? roomData.currentQuestion;
 
-  const q = question(index);
+  const phase = roomData.previousAnswers?.phase || roomData.phase;
+  const q = getQuestions(phase)[index];
+
   if (!q) return;
 
   showScreen("displayAnswers");
 
-  el.displayAnswersQuestion.textContent =
-    `第${index + 1}問：${q.question}`;
+  el.displayAnswersQuestion.textContent = `第${index + 1}問：${q.question}`;
 
   const answers = answerSnapshot();
-  const answeredIds = new Set(Object.keys(answers));
 
-  const groups = q.choices.map((choice, choiceIndex) => {
-    const names = Object.values(answers)
-      .filter(a => Number(a.choice) === choiceIndex)
-      .map(a => escapeHtml(a.name));
+  const groups = q.choices
+    .map((choice, choiceIndex) => {
+      const names = Object.values(answers)
+        .filter((a) => Number(a.choice) === choiceIndex)
+        .map((a) => escapeHtml(a.name));
 
-    return `
+      return `
       <section class="display-answer-group">
         <h2>
           <span>${LETTERS[choiceIndex] || choiceIndex + 1}</span>
@@ -132,39 +177,26 @@ function renderAnswerGroups() {
         <div class="display-answer-names">
           ${
             names.length
-              ? names.map(name => `<span>${name}</span>`).join("")
+              ? names.map((name) => `<span>${name}</span>`).join("")
               : "<span class='display-no-answer'>回答者なし</span>"
           }
         </div>
       </section>
     `;
-  }).join("");
+    })
+    .join("");
 
-  const unanswered = participants().filter(
-    p => !answeredIds.has(p.id)
-  );
-
-  const unansweredHtml = `
-    <section class="display-answer-group display-unanswered">
-      <h2>未回答 <small>${unanswered.length}人</small></h2>
-      <div class="display-answer-names">
-        ${
-          unanswered.length
-            ? unanswered.map(p => `<span>${escapeHtml(p.name)}</span>`).join("")
-            : "<span class='display-no-answer'>未回答者なし</span>"
-        }
-      </div>
-    </section>
-  `;
-
-  el.displayAnswerGroups.innerHTML = groups + unansweredHtml;
+  // 未回答者のグループは表示しない。
+  el.displayAnswerGroups.innerHTML = groups;
 }
 
 function renderCorrectResult() {
   const index =
     roomData.previousAnswers?.questionIndex ?? roomData.currentQuestion;
 
-  const q = question(index);
+  const phase = roomData.previousAnswers?.phase || roomData.phase;
+  const q = getQuestions(phase)[index];
+
   if (!q) return;
 
   showScreen("displayResult");
@@ -176,40 +208,37 @@ function renderCorrectResult() {
     ${escapeHtml(q.choices[q.answer])}
   `;
 
-  // 正解者全員を回答時間の早い順に並べる。
   const answers = Object.values(answerSnapshot());
 
   const correct = answers
-    .filter(a => Number(a.choice) === q.answer)
+    .filter((a) => Number(a.choice) === q.answer)
     .sort((a, b) => Number(a.elapsedMs) - Number(b.elapsedMs));
 
   let previousElapsedMs = null;
   let currentRank = 0;
 
   const rows = correct.length
-    ? correct.map((a, i) => {
-        const elapsedMs = Number(a.elapsedMs);
+    ? correct
+        .map((a, i) => {
+          const elapsedMs = Number(a.elapsedMs);
 
-        // 同じ回答時間なら同順位。
-        if (i === 0 || elapsedMs !== previousElapsedMs) {
-          currentRank = i + 1;
-        }
+          if (i === 0 || elapsedMs !== previousElapsedMs) {
+            currentRank = i + 1;
+          }
 
-        previousElapsedMs = elapsedMs;
+          previousElapsedMs = elapsedMs;
 
-        const medal = MEDALS[currentRank] || "";
-        const rankLabel = `${currentRank}位`;
-
-        return `
+          return `
           <div class="display-speed-row ${
             currentRank <= 3 ? "display-speed-top" : ""
           }">
-            <b>${medal} ${rankLabel}</b>
+            <b>${MEDALS[currentRank] || ""} ${currentRank}位</b>
             <strong>${escapeHtml(a.name)} さん</strong>
             <span>${(elapsedMs / 1000).toFixed(2)}秒</span>
           </div>
         `;
-      }).join("")
+        })
+        .join("")
     : `<p class="display-top-three-empty">正解者はいません</p>`;
 
   el.displayResultStats.innerHTML = `
@@ -223,44 +252,55 @@ function renderCorrectResult() {
   `;
 }
 
-function calculateRanking() {
-  const questions = roomData.questions || [];
+function calculateRanking(phase) {
+  const questions = getQuestions(phase);
 
-  return participants().map(p => {
-    let correctCount = 0;
-    let totalAnswerTime = 0;
+  return participants()
+    .map((p) => {
+      const answers = getAnswers(p, phase);
 
-    questions.forEach((q, i) => {
-      const a = p.answers?.[i];
-      if (!a) return;
+      let correctCount = 0;
+      let totalAnswerTime = 0;
 
-      totalAnswerTime += Number(a.elapsedMs || 0);
+      questions.forEach((q, i) => {
+        const a = answers[i];
 
-      if (Number(a.choice) === q.answer) {
-        correctCount++;
-      }
-    });
+        if (!a) return;
 
-    return {
-      ...p,
-      correctCount,
-      totalAnswerTime,
-      accuracy: questions.length
-        ? correctCount / questions.length
-        : 0,
-    };
-  }).sort((a, b) =>
-    b.accuracy - a.accuracy ||
-    a.totalAnswerTime - b.totalAnswerTime
-  );
+        totalAnswerTime += Number(a.elapsedMs || 0);
+
+        if (Number(a.choice) === q.answer) {
+          correctCount++;
+        }
+      });
+
+      return {
+        ...p,
+        correctCount,
+        totalAnswerTime,
+        accuracy: questions.length ? correctCount / questions.length : 0,
+      };
+    })
+    .sort(
+      (a, b) =>
+        b.accuracy - a.accuracy || a.totalAnswerTime - b.totalAnswerTime,
+    );
 }
 
-function renderFinal() {
+function renderFinal(phase) {
   showScreen("displayFinal");
 
-  const ranking = calculateRanking();
+  const ranking = calculateRanking(phase);
+  const questions = getQuestions(phase);
 
-  // 別枠のトップ5は表示しない。
+  const heading = el.displayFinal.querySelector("h1");
+
+  if (heading) {
+    heading.textContent =
+      phase === "sample" ? "サンプル問題 総合結果" : "最終結果";
+  }
+
+  // 別枠のトップ5は作らず、全員を一覧表示する。
   el.displayWinner.innerHTML = "";
 
   if (!ranking.length) {
@@ -268,37 +308,32 @@ function renderFinal() {
     return;
   }
 
-  const total = roomData.questions.length;
-
   let currentRank = 0;
 
-  el.displayRanking.innerHTML = ranking.map((p, i) => {
-    const previous = ranking[i - 1];
+  el.displayRanking.innerHTML = ranking
+    .map((p, i) => {
+      const previous = ranking[i - 1];
 
-    const sameAsPrevious = previous &&
-      p.accuracy === previous.accuracy &&
-      p.totalAnswerTime === previous.totalAnswerTime;
+      const sameRank =
+        previous &&
+        p.accuracy === previous.accuracy &&
+        p.totalAnswerTime === previous.totalAnswerTime;
 
-    // 同率の場合は直前と同じ順位を維持する。
-    if (!sameAsPrevious) {
-      currentRank = i + 1;
-    }
+      if (!sameRank) currentRank = i + 1;
 
-    const medal = MEDALS[currentRank] || "";
-    const rankLabel = medal
-      ? `${medal} ${currentRank}位`
-      : `${currentRank}位`;
+      const rankLabel = `${MEDALS[currentRank] || ""} ${currentRank}位`;
 
-    return `
+      return `
       <div class="display-rank-row">
         <b>${rankLabel}</b>
         <strong>${escapeHtml(p.name)}</strong>
         <span>${(p.accuracy * 100).toFixed(0)}%</span>
-        <span>${p.correctCount}/${total}問</span>
+        <span>${p.correctCount}/${questions.length}問</span>
         <span>${(p.totalAnswerTime / 1000).toFixed(2)}秒</span>
       </div>
     `;
-  }).join("");
+    })
+    .join("");
 }
 
 function render() {
@@ -322,8 +357,12 @@ function render() {
       renderCorrectResult();
       break;
 
+    case "sample_final":
+      renderFinal("sample");
+      break;
+
     case "final":
-      renderFinal();
+      renderFinal("main");
       break;
 
     default:
@@ -331,7 +370,7 @@ function render() {
   }
 }
 
-onValue(roomRef, snapshot => {
+onValue(roomRef, (snapshot) => {
   roomData = snapshot.val();
   render();
 });
