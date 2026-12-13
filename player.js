@@ -27,14 +27,14 @@ const db = getDatabase(app);
 const ROOM = "bonenkai";
 
 const TIME_LIMITS = {
-  sample: 15,
+  sample: 30,
   main: 10,
 };
 
 function getTimeLimit() {
   return TIME_LIMITS[roomData?.phase] ?? 10;
 }
-const LETTERS = ["A", "B", "C", "D", "E"];
+const LETTERS = ["A", "B", "C", "D"];
 const roomRef = ref(db, `rooms/${ROOM}`);
 
 const el = {
