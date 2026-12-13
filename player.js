@@ -28,7 +28,7 @@ const ROOM = "bonenkai";
 
 const TIME_LIMITS = {
   sample: 30,
-  main: 10,
+  main: 20,
 };
 
 function getTimeLimit() {

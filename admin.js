@@ -26,7 +26,7 @@ const db = getDatabase(app);
 const ROOM = "bonenkai";
 const TIME_LIMITS = {
   sample: 30,
-  main: 10,
+  main: 20,
 };
 
 function getTimeLimit() {
@@ -82,19 +82,8 @@ const SAMPLE_QUIZ_DATA = [
 
 const QUIZ_DATA = [
   {
-    question: "【麻雀】リーチを宣言した後、自分の手牌を自由に変更できる？",
-    choices: ["できる", "できない", "伏せ牌で切るならできる"],
-    answer: 1,
-  },
-  {
-    question: "【麻雀】この中で最も点数が高い役満は何？",
-    choices: ["国士無双", "四暗刻", "大三元", "全部同じ"],
-    answer: 3,
-  },
-  {
-    question:
-      "【ダーツ】ダーツボードで、数字の「20」のエリアの一番外側にある細いリングに入ると何点？",
-    choices: ["20点", "40点", "60点", "80点"],
+    question: "【麻雀】リーチを宣言した後でできることはなにか？",
+    choices: ["手牌を変更", "暗槓", "伏せて自摸切り", "三味線"],
     answer: 1,
   },
   {
@@ -109,29 +98,8 @@ const QUIZ_DATA = [
     answer: 3,
   },
   {
-    question: "【旅行】日本からハワイへ行く場合、到着する主な空港はどれ？",
-    choices: [
-      "ダニエル・K・イノウエ国際空港",
-      "ロサンゼルス国際空港",
-      "グアム国際空港",
-      "ジョン・F・ケネディ国際空港",
-    ],
-    answer: 0,
-  },
-  {
     question: "【盆栽・観葉植物】枝や幹を曲げて樹形を整えるために使う道具は？",
     choices: ["剪定ばさみ", "支柱", "針金", "添え木"],
-    answer: 2,
-  },
-  {
-    question:
-      "【盆栽・観葉植物】盆栽を育てる場所として、基本的に適しているのは？",
-    choices: [
-      "一日中暗い玄関",
-      "一日中エアコンが当たる室内",
-      "日光と風通しが確保できる屋外",
-      "暖房の近く",
-    ],
     answer: 2,
   },
   {
@@ -140,35 +108,10 @@ const QUIZ_DATA = [
     answer: 1,
   },
   {
-    question: "【将棋】「二歩」とは、どんな反則？",
-    choices: [
-      "1回の手番で2回動くこと",
-      "同じ縦の列に自分の歩を2枚置くこと",
-      "歩を2マス進めること",
-      "歩で相手の駒を2枚取ること",
-    ],
-    answer: 0,
-  },
-  {
-    question: "【格闘技】UFCの本拠地がある国はどこ？",
-    choices: ["日本", "イギリス", "タイ", "アメリカ"],
-    answer: 3,
-  },
-  {
     question:
       "【格闘技】2018年のRIZIN.13で、那須川天心とキックボクシングルールで対戦した総合格闘家は誰？",
     choices: ["朝倉海", "堀口恭司", "扇久保博正", "所英男"],
     answer: 1,
-  },
-  {
-    question: "【Mr.Children】「HANABI」が主題歌として使われたテレビドラマは？",
-    choices: [
-      "コード・ブルー",
-      "オレンジデイズ",
-      "ビューティフルライフ",
-      "HERO",
-    ],
-    answer: 0,
   },
   {
     question:
@@ -182,74 +125,41 @@ const QUIZ_DATA = [
     answer: 1,
   },
   {
-    question: "【ブラインドドール】？",
-    choices: ["", "", "", ""],
+    question: "【ドール】？", // TODO: 富士作成
+    choices: ["あ", "い", "う", "え"],
     answer: 0,
   },
   {
-    question: "【ブラインドドール】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question: "【動物】イカの血は、何色をしているでしょう？",
+    choices: ["赤", "黒", "青", "白（透明）"],
+    answer: 2,
   },
   {
-    question: "【動物】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question: "【ポケモン】イーブイの進化先は何種類？",
+    choices: ["5種類", "6種類", "7種類", "8種類"],
+    answer: 3,
   },
   {
-    question: "【動物】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question: "【ディズニー】次のうち、ディズニーランドが存在しない国はどれ？",
+    choices: ["フランス", "上海", "香港", "台湾"],
+    answer: 3,
   },
   {
-    question: "【ポケモン】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question: "【競馬】次のうち、有馬記念（GI）が開催される競馬場はどこ？",
+    choices: ["東京競馬場", "中山競馬場", "大井競馬場", "府中競馬場"],
+    answer: 1,
   },
   {
-    question: "【ポケモン】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question:
+      "【カフェ】東京・渋谷にある“本に囲まれて過ごせる”人気のブックカフェはどれ？",
+    choices: ["COFFEE VALLEY", "森の図書室", "茶亭 羽當", "KOFFEE MAMEYA"],
+    answer: 1,
   },
   {
-    question: "【ディズニー】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【ディズニー】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【競馬】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【競馬】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【カフェ】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【カフェ】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【アウトドアアクティビティ】？",
-    choices: ["", "", "", ""],
-    answer: 0,
-  },
-  {
-    question: "【アウトドアアクティビティ】？",
-    choices: ["", "", "", ""],
-    answer: 0,
+    question:
+      "【アウトドアアクティビティ】パラグライダーの離陸に最も適した風向きは？",
+    choices: ["追い風", "向かい風", "横風", "無風"],
+    answer: 1,
   },
 ];
 
