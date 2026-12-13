@@ -11,25 +11,81 @@
 
 <body class="display-body">
   <main class="display-shell">
-    <div id="displayLobby" class="display-screen">
-      <div class="display-eyebrow">BONENKAI QUIZ</div>
-      <div class="display-icon">🍻</div>
-      <h1>忘年会クイズ</h1>
-      <p>まもなくスタート！</p>
+    <div id="displayLobby" class="display-screen display-rules-screen">
+      <div class="display-eyebrow">BONENKAI QUIZ / HOW TO PLAY</div>
+      <h1>忘年会クイズのルール</h1>
+
+      <div class="display-rules-grid">
+        <section class="display-rule">
+          <span class="display-rule-number">01</span>
+          <div>
+            <h2>スマホから参加</h2>
+            <p>QRコードを読み取り、ニックネームを登録してください。</p>
+          </div>
+        </section>
+
+        <section class="display-rule">
+          <span class="display-rule-number">02</span>
+          <div>
+            <h2>制限時間内に回答</h2>
+            <p>
+              表示された選択肢から1つ選んで回答します。
+              サンプル問題は30秒、通常問題は10秒です。
+            </p>
+          </div>
+        </section>
+
+        <section class="display-rule">
+          <span class="display-rule-number">03</span>
+          <div>
+            <h2>回答は変更できません</h2>
+            <p>
+              一度回答すると変更できないので、
+              選択肢をよく確認してから回答してください。
+            </p>
+          </div>
+        </section>
+
+        <section class="display-rule">
+          <span class="display-rule-number">04</span>
+          <div>
+            <h2>みんなの回答・正解を発表</h2>
+            <p>
+              回答受付終了後、回答一覧と正解が順番に発表されます。
+            </p>
+          </div>
+        </section>
+
+        <section class="display-rule display-rule-wide">
+          <span class="display-rule-number">05</span>
+          <div>
+            <h2>ランキング</h2>
+            <p>
+              各問題では正解者を回答の速い順に表示します。
+              総合順位は正答率、同率の場合は合計回答時間の短さで決まります。
+            </p>
+          </div>
+        </section>
+      </div>
     </div>
+
     <div id="displayQuestion" class="display-screen hidden">
-      <div class="display-question-meta"><span id="displayQuestionNo">QUESTION 1</span><span id="displayAnswerCount">0 /
-          0</span></div>
+      <div class="display-question-meta">
+        <span id="displayQuestionNo">QUESTION 1</span>
+        <span id="displayAnswerCount">0 / 0</span>
+      </div>
       <h1 id="displayQuestionText">問題</h1>
       <div id="displayChoices" class="display-choices"></div>
       <div id="displayQuestionStatus" class="display-status">回答受付中</div>
     </div>
+
     <div id="displayAnswers" class="display-screen hidden">
       <div class="display-eyebrow">ANSWERS</div>
       <div id="displayAnswersQuestion" class="display-result-question">第1問</div>
       <h1>みんなの回答</h1>
       <div id="displayAnswerGroups" class="display-answer-groups"></div>
     </div>
+
     <div id="displayResult" class="display-screen hidden">
       <div class="display-eyebrow">QUESTION RESULT</div>
       <div id="displayResultQuestion" class="display-result-question">第1問</div>
@@ -37,6 +93,7 @@
       <div id="displayCorrectAnswer" class="display-correct-answer">---</div>
       <div id="displayResultStats" class="display-result-stats"></div>
     </div>
+
     <div id="displayFinal" class="display-screen hidden">
       <div class="display-eyebrow">FINAL RESULT</div>
       <div class="display-trophy">🏆</div>
@@ -45,6 +102,7 @@
       <div id="displayRanking" class="display-ranking"></div>
     </div>
   </main>
+
   <script type="module" src="display.js"></script>
 </body>
 

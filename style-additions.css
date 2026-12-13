@@ -149,6 +149,65 @@
   gap: 14px;
 }
 
+/* ルール説明画面 */
+.display-rules-screen {
+  max-width: 1250px;
+}
+
+.display-rules-screen {
+  margin-bottom: 14px;
+}
+
+.display-rules-screen h1 {
+  margin-bottom: 12px;
+}
+
+.display-rules-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  text-align: left;
+}
+
+.display-rule {
+  display: flex;
+  align-items: flex-start;
+  gap: 18px;
+  padding: 20px 22px;
+  border: 1px solid rgba(205, 240, 215, .25);
+  border-radius: 18px;
+  background: rgba(7, 62, 37, .28);
+}
+
+.display-rule-number {
+  flex: 0 0 auto;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  background: rgba(163, 230, 53, .18);
+  color: #c5f36a;
+  font-size: 20px;
+  font-weight: 900;
+}
+
+.display-rule h2 {
+  margin: 0 0 7px;
+  font-size: clamp(19px, 1.8vw, 27px);
+}
+
+.display-rule p {
+  margin: 0;
+  font-size: clamp(15px, 1.35vw, 20px);
+  line-height: 1.65;
+  opacity: .85;
+}
+
+.display-rule-wide {
+  grid-column: 1 / -1;
+}
+
 @media (max-width: 700px) {
   .display-answer-groups {
     grid-template-columns: 1fr;
@@ -159,5 +218,23 @@
     gap: 8px;
     padding: 9px;
     font-size: 15px;
+  }
+
+  .display-rules-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .display-rule-wide {
+    grid-column: auto;
+  }
+
+  .display-rule {
+    padding: 16px;
+  }
+
+  .display-rule-number {
+    width: 40px;
+    height: 40px;
+    font-size: 17px;
   }
 }
