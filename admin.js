@@ -65,7 +65,7 @@ let timerId = null;
 const SAMPLE_QUIZ_DATA = [
   {
     question: "日本で一番高い山は？",
-    choices: ["富士山", "北岳", "奥穂高岳", "槍ヶ岳"],
+    choices: ["富士山", "北岳", "奥穂高岳（おくほたかだけ）", "槍ヶ岳"],
     answer: 0,
   },
   {
@@ -110,17 +110,11 @@ const QUIZ_DATA = [
   {
     question:
       "【格闘技】2018年のRIZIN.13で、那須川天心とキックボクシングルールで対戦した総合格闘家は誰？",
-    choices: ["朝倉海", "堀口恭司", "扇久保博正", "所英男"],
-    answer: 1,
-  },
-  {
-    question:
-      "【Mr.Children】「高ければ高い壁の方が」のフレーズが登場する曲は？",
     choices: [
-      "光の射す方へ",
-      "終わりなき旅",
-      "innocent world",
-      "Tomorrow never knows",
+      "朝倉海（あさくらかい）",
+      "堀口恭司（ほりぐちきょうじ）",
+      "扇久保博正（おうぎくぼひろまさ）",
+      "所英男（ところひでお）",
     ],
     answer: 1,
   },
@@ -152,14 +146,23 @@ const QUIZ_DATA = [
   {
     question:
       "【カフェ】東京・渋谷にある“本に囲まれて過ごせる”人気のブックカフェはどれ？",
-    choices: ["COFFEE VALLEY", "森の図書室", "茶亭 羽當", "KOFFEE MAMEYA"],
+    choices: [
+      "COFFEE VALLEY（コーヒーバレー）",
+      "森の図書室",
+      "茶亭 羽當（ちゃてい はとう）",
+      "KOFFEE MAMEYA（コーヒー マメヤ）",
+    ],
     answer: 1,
   },
   {
-    question:
-      "【アウトドアアクティビティ】パラグライダーの離陸に最も適した風向きは？",
+    question: "【アクティビティ】パラグライダーの離陸に最も適した風向きは？",
     choices: ["追い風", "向かい風", "横風", "無風"],
     answer: 1,
+  },
+  {
+    question: "【IT】？", // TODO 富士作成
+    choices: ["", "", "", ""],
+    answer: 0,
   },
 ];
 
